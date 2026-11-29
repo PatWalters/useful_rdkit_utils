@@ -2,6 +2,8 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+
+## [2.0.2] - 2026-11-29
 ### Fixed
 - Excluded rdkit 2026.9.2 from the dependencies. Its macOS arm64 PyPI wheels raise
   `RuntimeError: bad any cast` from `MurckoDecompose()` on every molecule
