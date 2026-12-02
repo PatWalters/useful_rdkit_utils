@@ -40,6 +40,18 @@ def test_get_center(benzene):
     assert center.shape == (3,)
 
 
+def test_get_center_after_removing_conformer_zero():
+    mol = Chem.MolFromSmiles("CC")
+    mol.AddConformer(Chem.Conformer(2), assignId=True)
+    conformer = Chem.Conformer(2)
+    conformer.SetAtomPosition(0, (1.0, 2.0, 3.0))
+    conformer.SetAtomPosition(1, (3.0, 4.0, 5.0))
+    mol.AddConformer(conformer, assignId=True)
+    mol.RemoveConformer(0)
+
+    np.testing.assert_allclose(get_center(mol), [2.0, 3.0, 4.0])
+
+
 def test_get_shape_moments(benzene):
     npr1, npr2 = get_shape_moments(benzene)
     assert isinstance(npr1, float)
