@@ -1,3 +1,4 @@
+import math
 import warnings
 from typing import List
 
@@ -70,7 +71,7 @@ def enumerate_library_sample(rxn: ChemicalReaction, reagent_lol: List[List[Mol]]
     used = set()
     prod_list = []
     reagent_counts = [len(x) for x in reagent_lol]
-    total_combinations = int(np.prod(reagent_counts))
+    total_combinations = math.prod(reagent_counts)
     with tqdm(total=num_to_generate) as pbar:
         while len(prod_list) < num_to_generate:
             # stop if every reagent combination has already been tried

@@ -70,6 +70,14 @@ def test_enumerate_library_sample_stops_when_combinations_are_exhausted(reagent_
     assert 0 < len(df) <= 25
 
 
+def test_enumerate_library_sample_does_not_overflow_int64_on_four_component_pools():
+    """60000^4 exceeds 2^63 - 1, which overflowed np.prod to a negative total."""
+    rxn = AllChem.ReactionFromSmarts("[C:1].[C:2].[C:3].[C:4]>>[C:1][C:2][C:3][C:4]")
+    mol = _named_mol("C", "m")
+    df = uru.enumerate_library_sample(rxn, [[mol] * 60000] * 4, num_to_generate=3)
+    assert len(df) == 3
+
+
 def test_enumerate_library_sample_handles_duplicate_reagent_names():
     """Reagent names are not unique, so combinations must be tracked by position.
 
