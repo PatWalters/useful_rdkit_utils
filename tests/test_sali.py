@@ -56,6 +56,21 @@ def test_plot_sali_pairs_returns_image(small_dataset):
     assert img is not None
 
 
+@pytest.mark.parametrize("use_explicit_pair_columns", [False, True])
+def test_plot_sali_pairs_with_custom_smiles_column(small_dataset, use_explicit_pair_columns):
+    dataset = small_dataset.rename(columns={"SMILES": "smi", "Activity": "value"})
+    pairs = uru.calculate_sali(dataset, smiles_col="smi", activity_col="value")
+    if use_explicit_pair_columns:
+        pairs = pairs.rename(columns={"SMILES_1": "smi_1", "SMILES_2": "smi_2"})
+        pairs["SMILES_1"] = pairs["SMILES_2"] = "invalid"
+
+    image = uru.plot_sali_pairs(
+        pairs, smiles_col="smi", activity_col="value",
+        similarity_cutoff=0.0, delta_activity_cutoff=0.0,
+    )
+    assert image is not None
+
+
 def test_plot_sali_pairs_with_swap(small_dataset):
     """Force a swap by including pairs where Activity_2 > Activity_1."""
     sali_df = uru.calculate_sali(small_dataset)
