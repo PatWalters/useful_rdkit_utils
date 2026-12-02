@@ -620,3 +620,26 @@ def test_max_possible_correlation():
     # a smaller experimental error must permit a higher achievable correlation
     assert uru.max_possible_correlation(values, error=0.1, cycles=20) > \
            uru.max_possible_correlation(values, error=1.0, cycles=20)
+
+
+def test_reos_pandas_handles_unparseable_inputs_and_rejects_unknown_rule_sets(tmp_path):
+    rules_csv = tmp_path / "rules.csv"
+    rules_csv.write_text(
+        "rule_id,description,rule_set_name,priority,max,smarts\n"
+        "1,acid_chloride,Glaxo,8,0,C(=O)Cl\n"
+    )
+    reos = uru.REOS.__new__(uru.REOS)
+    reos.output_smarts = False
+    reos.read_rules(str(rules_csv), active_rules=["Glaxo"])
+
+    with pytest.raises(ValueError, match="not available"):
+        reos.set_active_rule_sets(["Glaxo", "NoSuchRuleSet"])
+
+    df_bad_only = reos.pandas_smiles(["not_a_smiles"])
+    assert list(df_bad_only.columns) == ["rule_set_name", "description"]
+    assert df_bad_only.isna().all().all()
+
+    df_mixed = reos.pandas_mols([None, Chem.MolFromSmiles("CC(=O)Cl"), Chem.MolFromSmiles("CCO")])
+    assert df_mixed.loc[0].isna().all()
+    assert tuple(df_mixed.loc[1]) == ("Glaxo", "acid_chloride")
+    assert tuple(df_mixed.loc[2]) == ("ok", "ok")
