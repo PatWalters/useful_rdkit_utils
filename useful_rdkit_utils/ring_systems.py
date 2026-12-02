@@ -158,13 +158,18 @@ def build_ring_systems_dataframe(res: list) -> pd.DataFrame:
     return res_df
 
 
+def _strip_inchikey_stereo(inchi_key: str) -> str:
+    parts = str(inchi_key).split("-")
+    if len(parts) == 3:
+        return f"{parts[0]}-UHFFFAOYSA-{parts[2]}"
+    return inchi_key
+
+
 class RingSystemLookup:
     """Lookup ring systems from a dictionary of rings and frequencies"""
 
     def __init__(self, ring_file=None, ignore_stereo=False):
         ring_csv_name = "chembl_ring_systems.csv"
-        if ignore_stereo:
-            ring_csv_name = ring_csv_name.replace(".csv", "_no_stereo.csv")
         if ring_file is None:
             url = f'https://raw.githubusercontent.com/PatWalters/useful_rdkit_utils/refs/heads/master/data/{ring_csv_name}'
             self.rule_path = pystow.ensure('useful_rdkit_utils', 'data', url=url)
@@ -172,7 +177,11 @@ class RingSystemLookup:
             self.rule_path = ring_file
         self.ignore_stereo = ignore_stereo
         self.ring_df = pd.read_csv(self.rule_path)
-        self.ring_dict = dict(self.ring_df[["InChI", "Count"]].values)
+        if self.ignore_stereo:
+            keys = self.ring_df["InChI"].map(_strip_inchikey_stereo)
+            self.ring_dict = self.ring_df.groupby(keys)["Count"].sum().to_dict()
+        else:
+            self.ring_dict = dict(self.ring_df[["InChI", "Count"]].values)
         self.ring_system_finder = RingSystemFinder()
         self.enumerator = rdMolStandardize.TautomerEnumerator()
 
@@ -196,6 +205,8 @@ class RingSystemLookup:
             for ring in ring_system_list:
                 smiles = Chem.MolToSmiles(ring)
                 inchi = Chem.MolToInchiKey(ring)
+                if self.ignore_stereo:
+                    inchi = _strip_inchikey_stereo(inchi)
                 count = self.ring_dict.get(inchi) or 0
                 output_ring_list.append((smiles, count))
         return output_ring_list
