@@ -15,13 +15,13 @@ from typing import Tuple
 
 # ----------- Molecular geometry
 def get_center(mol) -> np.ndarray:
-    """Get the geometric center of an RDKit molecule
+    """Get the geometric center of the first conformer of an RDKit molecule.
 
     :param mol: RDKit molecule
     :return: center as a numpy array
     """
     assert mol.GetNumConformers() > 0, "Molecule must have at least one conformer"
-    return np.array(ComputeCentroid(mol.GetConformer(0)))
+    return np.array(ComputeCentroid(mol.GetConformer()))
 
 
 def get_shape_moments(mol) -> tuple:
