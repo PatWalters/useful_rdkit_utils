@@ -57,3 +57,27 @@ def test_ring_system_lookup(tmp_path):
     output_filename = os.path.join(tmp_path, "ring_freq_test.csv")
     df.to_csv(output_filename, index=False)
     assert os.path.exists(output_filename)
+
+
+def test_ring_system_lookup_ignore_stereo(monkeypatch):
+    ring_csv = os.path.join(REPO_DIR, "data", "chembl_ring_systems.csv")
+    # Present in chembl_ring_systems.csv only with stereochemistry (no achiral row).
+    bicyclic = "C1CO[C@@H]2CCN[C@@H]2C1"
+    stereo_lookup = uru.RingSystemLookup(ring_file=ring_csv, ignore_stereo=False)
+    nostereo_lookup = uru.RingSystemLookup(ring_file=ring_csv, ignore_stereo=True)
+    stereo_count = stereo_lookup.process_smiles(bicyclic)[0][1]
+    nostereo_count = nostereo_lookup.process_smiles(bicyclic)[0][1]
+    assert stereo_count >= 532
+    assert nostereo_count >= stereo_count
+
+    captured_urls = []
+    monkeypatch.setattr(
+        uru.ring_systems.pystow,
+        "ensure",
+        lambda *args, **kwargs: captured_urls.append(kwargs["url"]) or ring_csv,
+    )
+    default_nostereo = uru.RingSystemLookup(ignore_stereo=True)
+    assert captured_urls == [
+        "https://raw.githubusercontent.com/PatWalters/useful_rdkit_utils/refs/heads/master/data/chembl_ring_systems.csv"
+    ]
+    assert default_nostereo.process_smiles(bicyclic)[0][1] == nostereo_count
