@@ -248,6 +248,13 @@ def remove_dummy_atoms(mol: Chem.Mol) -> Chem.Mol:
     rwmol = Chem.RWMol(mol)
     remove_list = [atm.GetIdx() for atm in rwmol.GetAtoms() if atm.GetAtomicNum() == 0]
     for atm_id in sorted(remove_list, reverse=True):
+        atm = rwmol.GetAtomWithIdx(atm_id)
+        for bnd in atm.GetBonds():
+            nbr = bnd.GetOtherAtom(atm)
+            if nbr.GetAtomicNum() != 0 and (
+                (nbr.GetIsAromatic() and nbr.GetAtomicNum() != 6) or nbr.GetNoImplicit()
+            ):
+                nbr.SetNumExplicitHs(nbr.GetNumExplicitHs() + int(round(bnd.GetValenceContrib(nbr))))
         rwmol.RemoveAtom(atm_id)
     Chem.SanitizeMol(rwmol)
     return Chem.Mol(rwmol)

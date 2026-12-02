@@ -342,6 +342,15 @@ def test_generate_fragments_reports_an_empty_molecule():
         uru.generate_fragments(Chem.MolFromSmiles(""))
 
 
+def test_remove_dummy_atoms_and_align_mols_to_template_handle_aromatic_heteroatoms():
+    """Removing * from [*]n1cccc1 or [*]n1ccnc1 must restore the NH and kekulize."""
+    cleaned = uru.remove_dummy_atoms(Chem.MolFromSmiles("[*]n1cccc1"))
+    assert Chem.MolToSmiles(cleaned) == "c1cc[nH]c1"
+    aligned = uru.align_mols_to_template("[*]n1ccnc1", ["Cn1ccnc1", "CCn1ccnc1"])
+    assert len(aligned) == 2
+    assert all(m.GetNumConformers() == 1 for m in aligned)
+
+
 # --------------------------------------------------------------------------
 # model_comparison.py
 # --------------------------------------------------------------------------
