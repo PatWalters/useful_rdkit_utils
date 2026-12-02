@@ -22,7 +22,8 @@ def calculate_sali(data_frame: pd.DataFrame, smiles_col: str = 'SMILES',
     :param data_frame: DataFrame with columns for SMILES and Activity.
     :param smiles_col: The name of the column containing SMILES strings.
     :param activity_col: The name of the column containing activity values.
-    :return: DataFrame containing pairwise SALI values and metadata.
+    :return: DataFrame containing pairwise SALI values and metadata, with SMILES in
+        ``SMILES_1`` and ``SMILES_2`` regardless of the source column name.
     """
     # Prepare data lists, dropping anything that will not parse. The pairwise loop
     # below is O(n^2), so it is worth finding out about bad input before starting it
@@ -86,7 +87,8 @@ def plot_sali_pairs(data_frame: pd.DataFrame,
     Ensures the more active compound of each pair is always displayed on the left.
 
     :param data_frame: DataFrame containing pairwise SALI results.
-    :param smiles_col: Base name of the SMILES column.
+    :param smiles_col: Base name of the paired SMILES columns. If neither requested
+        column exists, use ``SMILES_1`` and ``SMILES_2`` from ``calculate_sali``.
     :param activity_col: Base name of the activity column.
     :param similarity_col: Column name for Tanimoto similarity.
     :param delta_activity_col: Column name for the activity difference.
@@ -99,6 +101,9 @@ def plot_sali_pairs(data_frame: pd.DataFrame,
     """
     # Define paired column names
     smi_1, smi_2 = f"{smiles_col}_1", f"{smiles_col}_2"
+    if (smi_1 not in data_frame and smi_2 not in data_frame
+            and {"SMILES_1", "SMILES_2"}.issubset(data_frame.columns)):
+        smi_1, smi_2 = "SMILES_1", "SMILES_2"
     act_1, act_2 = f"{activity_col}_1", f"{activity_col}_2"
 
     # Filter by thresholds, sort by SALI score, and take the top N pairs
