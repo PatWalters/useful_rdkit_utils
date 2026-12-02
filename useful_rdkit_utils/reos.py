@@ -81,23 +81,24 @@ class REOS:
             # no specific rule set requested: use all rules
             self.active_rule_df = self.rule_df.copy()
             self.active_rules = sorted(self.rule_df["rule_set_name"].unique())
+        self.rules_dict = self.get_rules_dict()
 
     def _select_rule_sets(self, active_rules) -> None:
         """Point active_rule_df at the named rule sets, validating the names.
 
         :param active_rules: rule set name, or list of rule set names
-        :raises ValueError: if none of the names match a rule set in the rules file
+        :raises ValueError: if any of the names do not match a rule set in the rules file
         :return: None
         """
         # a bare rule set name is a natural thing to pass, and list("PAINS") would
         # otherwise store the individual characters as the active rule sets
         if isinstance(active_rules, str):
             active_rules = [active_rules]
-        active_rule_df = self.rule_df.query("rule_set_name in @active_rules").copy()
-        if len(active_rule_df) == 0:
-            available_rules = sorted(list(self.rule_df["rule_set_name"].unique()))
+        available_rules = sorted(list(self.rule_df["rule_set_name"].unique()))
+        missing = [r for r in active_rules if r not in available_rules]
+        if missing or len(active_rules) == 0:
             raise ValueError(f"Supplied rules: {active_rules} not available. Please select from {available_rules}")
-        self.active_rule_df = active_rule_df
+        self.active_rule_df = self.rule_df.query("rule_set_name in @active_rules").copy()
         self.active_rules = list(active_rules)
 
     def get_rules_dict(self) -> dict:
@@ -204,13 +205,15 @@ class REOS:
         :param smiles_list: list of SMILES strings
         :return: a pandas DataFrame with the results
         """
-        results = []
-        for smiles in tqdm(smiles_list):
-            results.append(self.process_smiles(smiles))
         if self.output_smarts:
             column_names = ['rule_set_name', 'description', 'smarts']
         else:
             column_names = ['rule_set_name', 'description']
+        empty_row = (None,) * len(column_names)
+        results = []
+        for smiles in tqdm(smiles_list):
+            res = self.process_smiles(smiles)
+            results.append(empty_row if res is None else res)
         return pd.DataFrame(results, columns=column_names)
 
     def pandas_mols(self, mol_list: List[Mol]) -> pd.DataFrame:
@@ -219,13 +222,15 @@ class REOS:
         :param mol_list: list of RDKit molecules
         :return: a pandas DataFrame with the results
         """
-        results = []
-        for mol in tqdm(mol_list):
-            results.append(self.process_mol(mol))
         if self.output_smarts:
             column_names = ['rule_set_name', 'description', 'smarts']
         else:
             column_names = ['rule_set_name', 'description']
+        empty_row = (None,) * len(column_names)
+        results = []
+        for mol in tqdm(mol_list):
+            res = self.process_mol(mol)
+            results.append(empty_row if res is None else res)
         return pd.DataFrame(results, columns=column_names)
 
 
