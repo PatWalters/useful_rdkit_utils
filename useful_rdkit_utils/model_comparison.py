@@ -107,7 +107,10 @@ class WrapperFactory:
 
 def get_performance_stats(df: pd.DataFrame, y_col: str, method_list: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Calculate R^2 and MAE statistics for each method in the method list.
+    Calculate R^2 and MAE statistics for each method and test fold.
+
+    When the input contains a ``group`` column, fold numbers are scoped to each
+    grouping strategy, and both outputs include the ``group`` and ``fold`` labels.
 
     :param df: The input DataFrame containing the data.
     :type df: pd.DataFrame
@@ -120,16 +123,24 @@ def get_performance_stats(df: pd.DataFrame, y_col: str, method_list: list[str]) 
     """
     r2_list = []
     mae_list = []
-    result_df = df.query("dset == 'test'").copy()
-    for k, v in result_df.groupby("fold"):
+    result_df = df.query("dset == 'test'").dropna(subset=["fold"])
+    fold_columns = ["group", "fold"] if "group" in result_df else []
+    fold_keys = []
+    for key, v in result_df.groupby(fold_columns or "fold", observed=True, dropna=False):
+        fold_keys.append(key)
         r2_list.append([r2_score(v[y_col], v[x]) for x in method_list])
         mae_list.append([mean_absolute_error(v[y_col], v[x]) for x in method_list])
     r2_df = pd.DataFrame(r2_list, columns=method_list)
     mae_df = pd.DataFrame(mae_list, columns=method_list)
-    r2_melt_df = r2_df.melt()
+    if fold_columns:
+        fold_index = pd.MultiIndex.from_tuples(fold_keys, names=fold_columns)
+        r2_df.index = mae_df.index = fold_index
+    r2_melt_df = r2_df.melt(ignore_index=not fold_columns)
     r2_melt_df.columns = ["method", "r2"]
-    mae_melt_df = mae_df.melt()
+    mae_melt_df = mae_df.melt(ignore_index=not fold_columns)
     mae_melt_df.columns = ["method", "mae"]
+    if fold_columns:
+        return r2_melt_df.reset_index(), mae_melt_df.reset_index()
     return r2_melt_df, mae_melt_df
 
 

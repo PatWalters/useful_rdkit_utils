@@ -101,6 +101,27 @@ def test_get_performance_stats(cv_results):
     assert (mae_df["mae"] >= 0).all()
 
 
+def test_get_performance_stats_keeps_groups_with_the_same_fold_separate():
+    results = pd.DataFrame({
+        "group": ["random", "random", "scaffold", "scaffold"],
+        "fold": [0, 0, 0, 0],
+        "dset": ["test", "test", "test", "test"],
+        "y": [0.0, 2.0, 10.0, 12.0],
+        "model": [0.0, 2.0, 12.0, 10.0],
+    })
+
+    r2, mae = uru.get_performance_stats(results, y_col="y", method_list=["model"])
+
+    assert r2.set_index(["group", "fold", "method"])["r2"].to_dict() == {
+        ("random", 0, "model"): 1.0,
+        ("scaffold", 0, "model"): -3.0,
+    }
+    assert mae.set_index(["group", "fold", "method"])["mae"].to_dict() == {
+        ("random", 0, "model"): 0.0,
+        ("scaffold", 0, "model"): 2.0,
+    }
+
+
 def test_make_tukey_plot_r2(cv_results):
     r2_df, _ = uru.get_performance_stats(
         cv_results, y_col="y", method_list=["method_a", "method_b", "method_c"]
