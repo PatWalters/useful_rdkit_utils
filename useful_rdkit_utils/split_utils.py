@@ -62,7 +62,8 @@ def get_scaffold(smi: Union[str, Mol]) -> str:
     else:
         scaffold = MurckoScaffoldSmiles(mol=smi)
     if not scaffold:
-        scaffold = Chem.MolToSmiles(smi) if isinstance(smi, Mol) else smi
+        mol = smi if isinstance(smi, Mol) else Chem.MolFromSmiles(smi)
+        scaffold = Chem.MolToSmiles(mol) if mol is not None else smi
     return scaffold
 
 
@@ -222,8 +223,8 @@ def _leakage_keys(smiles_list: List[str], strip_salts: bool,
     """
     keys, scaffolds, mols = [], [], []
     for smi in tqdm(smiles_list, disable=not progress, desc="keying molecules"):
-        mol = Chem.MolFromSmiles(smi)
-        if mol is None:
+        mol = Chem.MolFromSmiles(smi) if isinstance(smi, str) else None
+        if mol is None or mol.GetNumAtoms() == 0:
             keys.append(None)
             scaffolds.append(None)
             mols.append(None)
@@ -312,7 +313,18 @@ def audit_split_leakage(train_smiles: List[str], test_smiles: List[str],
             "near_duplicate": bool(nearest_similarity >= similarity_cutoff)
             if nearest_similarity == nearest_similarity else False,
         })
-    audit_df = pd.DataFrame(rows)
+    audit_df = pd.DataFrame(
+        rows,
+        columns=[
+            "test_smiles",
+            "exact",
+            "same_connectivity",
+            "same_scaffold",
+            "nearest_similarity",
+            "nearest_train_smiles",
+            "near_duplicate",
+        ],
+    )
     # A column of strings with a gap in it becomes NaN on construction. Put the None back so
     # the absence of a nearest neighbor reads the same whatever else the column holds.
     nearest = audit_df["nearest_train_smiles"]

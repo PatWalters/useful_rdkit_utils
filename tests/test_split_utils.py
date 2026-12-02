@@ -67,6 +67,8 @@ def test_cross_validate_nested(small_df):
 
 def test_get_scaffold_acyclic():
     assert uru.get_scaffold("CCCC") == "CCCC"
+    assert uru.get_scaffold("OCC") == "CCO"
+    assert list(uru.get_bemis_murcko_clusters(["OCC", "CCO"])) == [0, 0]
 
 
 # A training set and a test set with leakage planted deliberately, one kind per row.
@@ -125,12 +127,15 @@ def test_audit_split_leakage_flags_a_near_duplicate_at_the_cutoff():
 
 def test_audit_split_leakage_survives_an_unparsable_smiles():
     """One bad row must not take the audit down with it."""
-    audit = audit_split_leakage(LEAKY_TRAIN, ["not a molecule", "c1ccccc1"])
+    audit = audit_split_leakage(LEAKY_TRAIN + [""], ["not a molecule", "", "c1ccccc1"])
     assert not bool(audit.loc[0, "exact"])
     assert not bool(audit.loc[0, "same_connectivity"])
     assert np.isnan(audit.loc[0, "nearest_similarity"])
     assert audit.loc[0, "nearest_train_smiles"] is None
-    assert bool(audit.loc[1, "exact"])
+    assert not bool(audit.loc[1, "exact"])
+    assert audit.loc[1, "nearest_train_smiles"] is None
+    assert bool(audit.loc[2, "exact"])
+    assert len(audit_split_leakage(LEAKY_TRAIN, [])) == 0
 
 
 def test_audit_split_leakage_tolerates_a_bad_training_smiles():
