@@ -21,8 +21,8 @@ classifiers = [
 ]
 dependencies = [
      'numpy',
-     # 2026.9.2 macOS arm64 PyPI wheels break MurckoDecompose (rdkit/rdkit#9836)
-     'rdkit!=2026.9.2',
+     # 2026.9.2 and 2026.9.3 macOS arm64 PyPI wheels break MurckoDecompose (rdkit/rdkit#9836)
+     'rdkit!=2026.9.2,!=2026.9.3',
      'pandas',
      'pystow',
      'matplotlib',
