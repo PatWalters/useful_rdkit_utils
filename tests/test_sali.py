@@ -45,6 +45,15 @@ def test_calculate_sali_custom_column_names():
     assert len(result) == 3
 
 
+def test_calculate_sali_preserves_columns_with_one_molecule(small_dataset):
+    dataset = small_dataset.rename(columns={"SMILES": "smi", "Activity": "value"})
+    pairs = uru.calculate_sali(dataset, smiles_col="smi", activity_col="value")
+    empty = uru.calculate_sali(dataset.iloc[:1], smiles_col="smi", activity_col="value")
+
+    assert empty.empty
+    assert empty.columns.equals(pairs.columns)
+
+
 def test_plot_sali_pairs_returns_image(small_dataset):
     sali_df = uru.calculate_sali(small_dataset)
     img = uru.plot_sali_pairs(
