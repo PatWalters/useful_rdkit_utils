@@ -1,6 +1,7 @@
 import doctest
 
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.exceptions import NotFittedError
 from sklearn.pipeline import Pipeline
@@ -50,8 +51,17 @@ def test_transform_applies_the_training_imputation(descriptor_matrix):
 
 def test_transform_rejects_a_different_column_count(descriptor_matrix):
     pre = DescriptorPreprocessor().fit(descriptor_matrix)
-    with pytest.raises(ValueError, match="Expected 6 features"):
+    with pytest.raises(ValueError, match="expecting 6 features"):
         pre.transform(np.zeros((3, 5)))
+
+
+@pytest.mark.parametrize("columns", [["LogP", "MolWt"], ["MolWt", "TPSA"]])
+def test_transform_rejects_changed_dataframe_columns(columns):
+    descriptors = pd.DataFrame({"MolWt": [80.0, 120.0], "LogP": [1.0, 3.0]})
+    pre = DescriptorPreprocessor().fit(descriptors)
+    np.testing.assert_allclose(pre.transform(descriptors), [[-1.0, -1.0], [1.0, 1.0]])
+    with pytest.raises(ValueError, match="feature names"):
+        pre.transform(pd.DataFrame([[1.0, 80.0]], columns=columns))
 
 
 def test_transform_before_fit_raises(descriptor_matrix):
@@ -105,6 +115,17 @@ def test_get_feature_names_out(descriptor_matrix):
     assert list(pre.get_feature_names_out()) == ["x0", "x1", "x3", "x5"]
     names = ["MolWt", "LogP", "Const", "TPSA", "Sparse", "HBD"]
     assert list(pre.get_feature_names_out(names)) == ["MolWt", "LogP", "TPSA", "HBD"]
+
+
+def test_get_feature_names_out_preserves_dataframe_names_after_filtering(descriptor_matrix):
+    names = ["MolWt", "LogP", "Const", "TPSA", "Sparse", "HBD"]
+    pre = DescriptorPreprocessor().fit(pd.DataFrame(descriptor_matrix, columns=names))
+    kept = ["MolWt", "LogP", "TPSA", "HBD"]
+    assert list(pre.get_feature_names_out()) == kept
+    assert list(pre.get_feature_names_out(names)) == kept
+    with pytest.raises(ValueError, match="feature_names_in_"):
+        pre.get_feature_names_out(names[::-1])
+    assert list(pre.fit(descriptor_matrix).get_feature_names_out()) == ["x0", "x1", "x3", "x5"]
 
 
 def test_get_feature_names_out_checks_length(descriptor_matrix):
