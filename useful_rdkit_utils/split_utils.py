@@ -19,6 +19,10 @@ class GroupKFoldShuffle(_BaseKFold):
         super().__init__(n_splits=n_splits, shuffle=shuffle, random_state=random_state)
 
     def split(self, X, y=None, groups=None):
+        # Check before NumPy can coerce a missing label to a string.
+        if pd.isna(np.asarray(groups, dtype=object)).any():
+            raise ValueError("groups must not contain a missing group label")
+
         # Find the unique groups in the dataset.
         unique_groups = np.unique(groups)
 
@@ -158,18 +162,16 @@ def cross_validate(df: pd.DataFrame,
     fold_df_list = []
     input_cols = df.columns
     for group_name, group_func in group_list:
-        # assign groups based on cluster, scaffold, etc
-        # group_func is user supplied and may return a list, so normalise to an array:
-        # pd.unique() on a plain list is deprecated and will raise in a future pandas
-        outer_group = np.asarray(group_func(df.SMILES))
-        outer_splits = min(n_outer, len(pd.unique(outer_group)))
+        # Pass the original labels to the splitter so it can detect missing labels.
+        outer_group = group_func(df.SMILES)
+        outer_splits = min(n_outer, len(pd.unique(np.asarray(outer_group))))
         outer_kf = GroupKFoldShuffle(n_splits=outer_splits, shuffle=True, random_state=random_state)
         for i, [outer_train_idx, outer_test_idx] in enumerate(
                 tqdm(outer_kf.split(df, groups=outer_group), total=outer_splits, desc=group_name, leave=False)):
             outer_train = df.iloc[outer_train_idx].copy()
             outer_test = df.iloc[outer_test_idx].copy()
-            inner_group = np.asarray(group_func(outer_train.SMILES))
-            inner_splits = min(n_inner, len(pd.unique(inner_group)))
+            inner_group = group_func(outer_train.SMILES)
+            inner_splits = min(n_inner, len(pd.unique(np.asarray(inner_group))))
             inner_random_state = None if random_state is None else random_state + 1000 * (i + 1)
             inner_kf = GroupKFoldShuffle(n_splits=inner_splits, shuffle=True, random_state=inner_random_state)
             for j, [train_idx, test_idx] in enumerate(
