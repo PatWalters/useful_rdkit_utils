@@ -47,6 +47,22 @@ def test_find_scaffolds(small_series):
     assert scaffold_df.iloc[0]["Count"] >= 2
 
 
+def test_find_scaffolds_after_filtering_all_rows(small_series):
+    series = small_series.rename(columns={"SMILES": "structure", "Name": "label"})
+    filtered = series.loc[series["pIC50"] > 10]
+
+    mol_df, scaffold_df = uru.find_scaffolds(
+        filtered, smiles_col="structure", name_col="label", disable_progress=True
+    )
+
+    assert mol_df.empty
+    assert mol_df.columns.tolist() == ["Scaffold", "NumAtoms", "NumRgroups", "Name", "SMILES"]
+    assert mol_df.select_dtypes("number").columns.tolist() == ["NumAtoms", "NumRgroups"]
+    assert scaffold_df.empty
+    assert scaffold_df.columns.tolist() == ["Scaffold", "Count", "NumAtoms"]
+    assert scaffold_df.select_dtypes("number").columns.tolist() == ["Count", "NumAtoms"]
+
+
 def test_get_molecules_with_scaffold(small_series):
     mol_df, scaffold_df = uru.find_scaffolds(small_series, disable_progress=True)
     top_scaffold = scaffold_df.iloc[0]["Scaffold"]
