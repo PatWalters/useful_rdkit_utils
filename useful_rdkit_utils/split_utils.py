@@ -218,8 +218,8 @@ def _leakage_keys(smiles_list: List[str], strip_salts: bool,
     :param smiles_list: SMILES to key
     :param strip_salts: keep only the largest fragment before keying
     :param progress: show a progress bar
-    :return: a list of InChIKeys, a list of scaffolds and a list of molecules,
-        each holding None where the SMILES would not parse
+    :return: lists of InChIKeys, scaffolds and parsed molecules. Missing values
+        are None, including keys that InChI could not generate.
     """
     keys, scaffolds, mols = [], [], []
     for smi in tqdm(smiles_list, disable=not progress, desc="keying molecules"):
@@ -231,7 +231,7 @@ def _leakage_keys(smiles_list: List[str], strip_salts: bool,
             continue
         if strip_salts:
             mol = get_largest_fragment(mol)
-        keys.append(Chem.MolToInchiKey(mol))
+        keys.append(Chem.MolToInchiKey(mol) or None)
         scaffolds.append(get_scaffold(mol))
         mols.append(mol)
     return keys, scaffolds, mols
@@ -277,18 +277,15 @@ def audit_split_leakage(train_smiles: List[str], test_smiles: List[str],
     :return: One row per test molecule, with columns ``test_smiles``, ``exact``,
         ``same_connectivity``, ``same_scaffold``, ``nearest_similarity``, ``nearest_train_smiles``
         and ``near_duplicate``. A test SMILES that will not parse yields False flags, a NaN
-        similarity and None for the nearest training molecule.
+        similarity and None for the nearest training molecule. If InChI cannot
+        generate a key, the two InChI-based flags are False.
     """
     train_keys, train_scaffolds, train_mols = _leakage_keys(list(train_smiles), strip_salts, progress)
     test_keys, test_scaffolds, test_mols = _leakage_keys(list(test_smiles), strip_salts, progress)
 
-    exact_lookup, connectivity_lookup, scaffold_set = {}, {}, set()
-    for smi, key, scaffold in zip(train_smiles, train_keys, train_scaffolds):
-        if key is None:
-            continue
-        exact_lookup.setdefault(key, smi)
-        connectivity_lookup.setdefault(key.split("-")[0], smi)
-        scaffold_set.add(scaffold)
+    exact_keys = {key for key in train_keys if key is not None}
+    connectivity_keys = {key.split("-")[0] for key in exact_keys}
+    scaffold_set = {scaffold for scaffold in train_scaffolds if scaffold is not None}
 
     generator = rdFingerprintGenerator.GetMorganGenerator(radius=radius, fpSize=n_bits)
     train_fp_list = [generator.GetFingerprint(mol) for mol in train_mols if mol is not None]
@@ -305,8 +302,8 @@ def audit_split_leakage(train_smiles: List[str], test_smiles: List[str],
             nearest_similarity, nearest_smiles = float(similarity[best]), train_fp_smiles[best]
         rows.append({
             "test_smiles": smi,
-            "exact": key is not None and key in exact_lookup,
-            "same_connectivity": key is not None and key.split("-")[0] in connectivity_lookup,
+            "exact": key is not None and key in exact_keys,
+            "same_connectivity": key is not None and key.split("-")[0] in connectivity_keys,
             "same_scaffold": scaffold is not None and scaffold in scaffold_set,
             "nearest_similarity": nearest_similarity,
             "nearest_train_smiles": nearest_smiles,
