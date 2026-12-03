@@ -3,6 +3,7 @@ import useful_rdkit_utils as uru
 import numpy as np
 from io import StringIO
 import pandas as pd
+import pytest
 
 
 def generate_3D_mol():
@@ -195,6 +196,12 @@ def test_pearson_confidence():
     lower, upper = uru.pearson_confidence(0.5, 20)
     assert lower < 0.5 < upper
     assert upper - lower > 0
+
+
+@pytest.mark.parametrize("r", [-1.0, 1.0])
+def test_pearson_confidence_perfect_correlation(r):
+    assert uru.pearson_confidence(r, 5) == (r, r)
+    assert uru.pearson_confidence(r, 5, interval=1.0) == (-1.0, 1.0)
 
 
 def test_bootstrap_confidence_interval():

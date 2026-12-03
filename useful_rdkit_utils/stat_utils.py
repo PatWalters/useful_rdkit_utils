@@ -37,12 +37,18 @@ def pearson_confidence(r: float, num: int, interval: float = 0.95) -> Tuple[floa
     Calculate upper and lower 95% CI for a Pearson r (not R**2)
     Inspired by https://stats.stackexchange.com/questions/18887
 
+    For exact correlations of -1 or 1, the Fisher interval collapses to r.
+    At 100% confidence the interval spans the full correlation range.
+
     :param r: Pearson's R
     :param num: number of data points
     :param interval: confidence interval (0-1.0)
     :return: lower bound, upper bound
     """
     stderr = 1.0 / math.sqrt(num - 3)
+    if abs(r) == 1.0 and 0.0 <= interval <= 1.0:
+        return (-1.0, 1.0) if interval == 1.0 else (r, r)
+
     z_score = norm.ppf(1.0 - (1.0 - interval) / 2.0)
     delta = z_score * stderr
     lower = math.tanh(math.atanh(r) - delta)
