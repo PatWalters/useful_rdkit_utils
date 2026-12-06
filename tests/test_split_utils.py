@@ -89,6 +89,17 @@ def test_audit_split_leakage_finds_an_exact_duplicate():
     assert audit.loc[0, "nearest_train_smiles"] == "CC(=O)Oc1ccccc1C(=O)O"
 
 
+def test_audit_split_leakage_does_not_match_missing_inchikeys():
+    train_smiles = "*c1ccccc1"
+    test_smiles = "*Cc1ccccc1"
+    audit = audit_split_leakage([train_smiles], [test_smiles])
+
+    assert audit.loc[0, ["exact", "same_connectivity"]].tolist() == [False, False]
+    assert bool(audit.loc[0, "same_scaffold"])
+    assert audit.loc[0, "nearest_train_smiles"] == train_smiles
+    assert 0 < audit.loc[0, "nearest_similarity"] < 1
+
+
 def test_audit_split_leakage_finds_an_enantiomer():
     """An enantiomer of a training compound is a different molecule but still leakage.
 
