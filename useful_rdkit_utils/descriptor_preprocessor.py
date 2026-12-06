@@ -4,22 +4,21 @@ import warnings
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import StandardScaler
-from sklearn.utils.validation import check_array as _sk_check_array
-from sklearn.utils.validation import check_is_fitted
+from sklearn.utils.validation import check_array, check_is_fitted
+
+try:
+    from sklearn.utils.validation import validate_data
+except ImportError:  # scikit-learn < 1.6
+    def validate_data(estimator, X, **kwargs):
+        return estimator._validate_data(X, **kwargs)
 
 # scikit-learn renamed `force_all_finite` -> `ensure_all_finite` in 1.6 and
 # removed the old name in 1.8. Detect which one the installed version uses.
 _FINITE_KW = (
     "ensure_all_finite"
-    if "ensure_all_finite" in inspect.signature(_sk_check_array).parameters
+    if "ensure_all_finite" in inspect.signature(check_array).parameters
     else "force_all_finite"
 )
-
-
-def _check_array_allow_nan(X, **kwargs):
-    """Version-agnostic ``check_array`` that permits NaN but rejects inf."""
-    kwargs[_FINITE_KW] = "allow-nan"
-    return _sk_check_array(X, **kwargs)
 
 
 __all__ = ["DescriptorPreprocessor"]
@@ -86,6 +85,9 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         Fitted scaler applied to the imputed, retained columns.
     n_features_in_ : int
         Number of features seen during ``fit``.
+    feature_names_in_ : ndarray of str, shape (n_features,)
+        Names of features seen during ``fit``. Defined when the input has
+        feature names that are all strings.
     n_features_out_ : int
         Number of features produced by ``transform``.
 
@@ -152,8 +154,7 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
             by the NaN and variance filters.
         """
         self._validate_params()
-        X = _check_array_allow_nan(X, dtype=np.float64, ensure_2d=True)
-        self.n_features_in_ = X.shape[1]
+        X = validate_data(self, X, dtype=np.float64, **{_FINITE_KW: "allow-nan"})
 
         # 1. NaN-fraction filter
         nan_fraction = np.isnan(X).mean(axis=0)
@@ -211,7 +212,9 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         ----------
         X : array-like of shape (n_samples, n_features)
             Raw descriptor matrix with the same number of columns as the
-            matrix seen during ``fit``. May contain NaNs (but not infs).
+            matrix seen during ``fit``. Named columns must match the training
+            names and order when both inputs have names. May contain NaNs
+            (but not infs).
 
         Returns
         -------
@@ -223,15 +226,10 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         sklearn.exceptions.NotFittedError
             If ``fit`` has not been called.
         ValueError
-            If the number of features in ``X`` does not match the training
-            matrix.
+            If the features in ``X`` do not match the training matrix.
         """
         check_is_fitted(self, "scaler_")
-        X = _check_array_allow_nan(X, dtype=np.float64, ensure_2d=True)
-        if X.shape[1] != self.n_features_in_:
-            raise ValueError(
-                f"Expected {self.n_features_in_} features, got {X.shape[1]}"
-            )
+        X = validate_data(self, X, reset=False, dtype=np.float64, **{_FINITE_KW: "allow-nan"})
         X_kept = X[:, self.kept_columns_]
         X_imputed = self._impute(X_kept)
         return self.scaler_.transform(X_imputed)
@@ -261,8 +259,8 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         Parameters
         ----------
         input_features : array-like of str, optional
-            Names of the input columns. If None, generic names of the form
-            ``"x0"``, ``"x1"``, ... are generated.
+            Names of the input columns. If None, use the names seen during
+            ``fit`` or generate ``"x0"``, ``"x1"``, ... for unnamed inputs.
 
         Returns
         -------
@@ -270,10 +268,15 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
             Names of the features produced by ``transform``, in order.
         """
         check_is_fitted(self, "kept_indices_")
+        fitted_names = getattr(self, "feature_names_in_", None)
         if input_features is None:
-            input_features = np.array([f"x{i}" for i in range(self.n_features_in_)])
+            input_features = fitted_names
+            if input_features is None:
+                input_features = np.array([f"x{i}" for i in range(self.n_features_in_)])
         else:
             input_features = np.asarray(input_features)
+            if fitted_names is not None and not np.array_equal(input_features, fitted_names):
+                raise ValueError("input_features must match feature_names_in_")
             if input_features.shape[0] != self.n_features_in_:
                 raise ValueError(
                     f"input_features has length {input_features.shape[0]}, "
