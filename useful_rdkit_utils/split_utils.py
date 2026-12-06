@@ -324,6 +324,15 @@ def audit_split_leakage(train_smiles: List[str], test_smiles: List[str],
             "near_duplicate",
         ],
     )
+    if audit_df.empty:
+        # Keep the hit columns usable as boolean masks even when there are no test rows.
+        return audit_df.astype({
+            "exact": bool,
+            "same_connectivity": bool,
+            "same_scaffold": bool,
+            "nearest_similarity": float,
+            "near_duplicate": bool,
+        })
     # A column of strings with a gap in it becomes NaN on construction. Put the None back so
     # the absence of a nearest neighbor reads the same whatever else the column holds.
     nearest = audit_df["nearest_train_smiles"]

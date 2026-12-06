@@ -185,6 +185,14 @@ def test_audit_split_leakage_returns_one_row_per_test_molecule():
     assert list(audit["test_smiles"]) == test_smiles
 
 
+def test_audit_split_leakage_empty_test_set_supports_boolean_filtering():
+    audit = audit_split_leakage(["CCO"], [])
+
+    for flag in ("exact", "same_connectivity", "same_scaffold", "near_duplicate"):
+        pd.testing.assert_frame_equal(audit[audit[flag]], audit)
+    assert pd.api.types.is_float_dtype(audit["nearest_similarity"])
+
+
 def test_summarize_split_leakage_reports_fractions():
     test_smiles = ["CC(=O)Oc1ccccc1C(=O)O", "C[C@@H](N)C(=O)O", "c1ccc2ccccc2c1", "CCO"]
     summary = summarize_split_leakage(audit_split_leakage(LEAKY_TRAIN, test_smiles))
