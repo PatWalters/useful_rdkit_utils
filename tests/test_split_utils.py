@@ -35,6 +35,30 @@ def test_group_kfold_shuffle_error_when_too_many_splits():
         _ = list(kf.split(X=np.zeros(5), groups=[0, 1, 2]))
 
 
+@pytest.mark.parametrize("groups", [
+    [0, 0, 1, 1, np.nan],
+    ["a", "a", "b", "b", np.nan],
+    pd.Series([0, 0, 1, 1, pd.NA], dtype="Int64"),
+])
+def test_group_kfold_shuffle_rejects_missing_labels(groups):
+    kf = GroupKFoldShuffle(n_splits=2)
+    with pytest.raises(ValueError, match="missing group label"):
+        next(kf.split(X=np.zeros(5), groups=groups))
+
+
+def test_cross_validate_rejects_missing_group_labels(small_df):
+    groups = [f"cluster-{i % 4}" for i in range(len(small_df))]
+    groups[0] = np.nan
+
+    def assign_groups(smiles):
+        return [groups[index] for index in smiles.index]
+
+    with pytest.raises(ValueError, match="missing group label"):
+        uru.cross_validate(small_df, [("fake", _FakeModel)], "y",
+                           [("cluster", assign_groups)],
+                           n_outer=2, n_inner=2, random_state=1)
+
+
 def test_cross_validate_nested(small_df):
     n_outer, n_inner = 3, 2
     model_list = [("fake", _FakeModel)]
