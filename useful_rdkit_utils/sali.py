@@ -23,7 +23,8 @@ def calculate_sali(data_frame: pd.DataFrame, smiles_col: str = 'SMILES',
     :param smiles_col: The name of the column containing SMILES strings.
     :param activity_col: The name of the column containing activity values.
     :return: DataFrame containing pairwise SALI values and metadata, with SMILES in
-        ``SMILES_1`` and ``SMILES_2`` regardless of the source column name.
+        ``SMILES_1`` and ``SMILES_2`` regardless of the source column name. If only
+        one SMILES parses, the DataFrame has the same columns and no rows.
     """
     # Prepare data lists, dropping anything that will not parse. The pairwise loop
     # below is O(n^2), so it is worth finding out about bad input before starting it
@@ -37,6 +38,12 @@ def calculate_sali(data_frame: pd.DataFrame, smiles_col: str = 'SMILES',
     parsed = [row for row in parsed if row[2] is not None]
     if not parsed:
         raise ValueError(f"None of the SMILES in column '{smiles_col}' could be parsed")
+    if len(parsed) == 1:
+        columns = dict.fromkeys([
+            'SMILES_1', f'{activity_col}_1', 'SMILES_2', f'{activity_col}_2',
+            'Delta_Activity', 'Tanimoto_Similarity', 'SALI',
+        ])
+        return pd.DataFrame(columns=list(columns))
     smiles_strings = [smi for smi, _, _ in parsed]
     activities = [act for _, act, _ in parsed]
     molecules = [mol for _, _, mol in parsed]
