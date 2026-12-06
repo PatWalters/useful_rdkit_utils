@@ -72,7 +72,8 @@ def find_scaffolds(df_in: pd.DataFrame, smiles_col="SMILES", name_col="Name",dis
     :param name_col: name of the name column
     :param disable_progress: hide the progress bar
     :raises KeyError: if any of the required columns is missing
-    :return: dataframe with molecules and scaffolds, dataframe with unique scaffolds
+    :return: dataframe with molecules and scaffolds, dataframe with unique scaffolds.
+             Both are empty with their usual columns if the input has no rows.
     """
     missing = [c for c in (smiles_col, name_col, "mol") if c not in df_in.columns]
     if missing:
@@ -80,6 +81,15 @@ def find_scaffolds(df_in: pd.DataFrame, smiles_col="SMILES", name_col="Name",dis
             f"find_scaffolds requires the column(s) {missing}. The 'mol' column holds RDKit "
             f"molecules, e.g. df['mol'] = df['{smiles_col}'].apply(Chem.MolFromSmiles)"
         )
+    if df_in.empty:
+        mol_df = pd.DataFrame(
+            columns=["Scaffold", "NumAtoms", "NumRgroups", "Name", "SMILES"]
+        ).astype({"NumAtoms": "int64", "NumRgroups": "int64"})
+        scaffold_df = pd.DataFrame(columns=["Scaffold", "Count", "NumAtoms"]).astype(
+            {"Count": "int64", "NumAtoms": "int64"}
+        )
+        return mol_df, scaffold_df
+
     # Loop over molecules and generate fragments, fragments for each molecule are returned as a Pandas dataframe
     df_list = []
     for smiles, name, mol in tqdm(df_in[[smiles_col, name_col, "mol"]].values, disable=disable_progress):
