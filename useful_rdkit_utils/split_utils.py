@@ -8,6 +8,7 @@ from rdkit.Chem.Scaffolds.MurckoScaffold import MurckoScaffoldSmiles
 from rdkit.Chem.rdchem import Mol
 from sklearn.cluster import KMeans
 from sklearn.model_selection._split import _BaseKFold
+from sklearn.utils.validation import check_consistent_length, column_or_1d
 from tqdm.auto import tqdm
 from .descriptors import smi2numpy_fp
 from .misc_utils import get_largest_fragment, taylor_butina_clustering
@@ -24,6 +25,8 @@ class GroupKFoldShuffle(_BaseKFold):
             raise ValueError("groups must not contain a missing group label")
 
         # Find the unique groups in the dataset.
+        groups = column_or_1d(groups)
+        check_consistent_length(X, y, groups)
         unique_groups = np.unique(groups)
 
         if self.n_splits > len(unique_groups):

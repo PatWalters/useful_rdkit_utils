@@ -31,8 +31,8 @@ def small_df():
 
 def test_group_kfold_shuffle_error_when_too_many_splits():
     kf = GroupKFoldShuffle(n_splits=10, shuffle=True)
-    with pytest.raises(ValueError):
-        _ = list(kf.split(X=np.zeros(5), groups=[0, 1, 2]))
+    with pytest.raises(ValueError, match="number of groups"):
+        list(kf.split(X=np.zeros(3), groups=[0, 1, 2]))
 
 
 @pytest.mark.parametrize("groups", [
@@ -87,6 +87,36 @@ def test_cross_validate_nested(small_df):
     # every test row has a model prediction, and each fold label has at least one test row
     assert test_df["fake"].notna().all()
     assert test_df.groupby("fold").ngroups == n_outer * (n_inner + 1)
+
+
+@pytest.mark.parametrize("groups", [[0, 1], [0, 1, 2, 3]])
+def test_group_kfold_shuffle_rejects_mismatched_group_count(groups):
+    kf = GroupKFoldShuffle(n_splits=2)
+    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
+        list(kf.split(X=np.zeros((3, 1)), groups=groups))
+
+
+def test_group_kfold_shuffle_rejects_multiple_labels_per_sample():
+    kf = GroupKFoldShuffle(n_splits=2)
+    with pytest.raises(ValueError, match="1d array"):
+        list(kf.split(X=np.zeros((3, 1)), groups=[[0, 1], [1, 0], [1, 1]]))
+
+
+def test_group_kfold_shuffle_accepts_single_column_of_labels():
+    kf = GroupKFoldShuffle(n_splits=2)
+    splits = kf.split(X=np.zeros((3, 1)), groups=[[0], [1], [1]])
+    train_test = [(train.tolist(), test.tolist()) for train, test in splits]
+    assert train_test == [([1, 2], [0]), ([0], [1, 2])]
+
+
+def test_cross_validate_rejects_incomplete_group_assignments(small_df):
+    def incomplete_groups(smiles):
+        return np.arange(len(smiles) - 1)
+
+    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
+        uru.cross_validate(small_df, [("fake", _FakeModel)], "y",
+                           [("incomplete", incomplete_groups)],
+                           n_outer=2, n_inner=2, random_state=1)
 
 
 def test_get_scaffold_acyclic():
