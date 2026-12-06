@@ -27,7 +27,10 @@ def add_molecule_and_errors(df_in, smiles_col='SMILES', mol_col_name='ROMol', er
     :param error_col_name: name for the output errors column
     :return: None
     """
-    df_in[[mol_col_name, error_col_name]] = df_in[smiles_col].apply(useful_rdkit_utils.smi2mol_with_errors).to_list()
+    results = df_in[smiles_col].apply(useful_rdkit_utils.smi2mol_with_errors).to_list()
+    df_in[[mol_col_name, error_col_name]] = pd.DataFrame(
+        results, index=df_in.index, columns=["molecule", "error"]
+    )
 
 
 def split_dataframe(df, chunk_size=10000):

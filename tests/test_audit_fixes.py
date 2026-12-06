@@ -471,6 +471,16 @@ def test_add_molecule_and_errors_round_trip():
     assert df.ROMol[1] is None
 
 
+def test_add_molecule_and_errors_adds_columns_to_empty_filter_result():
+    df = pd.DataFrame({"structure": ["CCO"]}, index=pd.Index(["sample"], name="id"))
+    filtered = df.loc[df["structure"] == "CCC"].copy()
+
+    uru.add_molecule_and_errors(filtered, "structure", "molecule", "diagnostic")
+
+    assert list(filtered.columns) == ["structure", "molecule", "diagnostic"]
+    pd.testing.assert_index_equal(filtered.index, df.index[:0])
+
+
 # --------------------------------------------------------------------------
 # optional.py
 # --------------------------------------------------------------------------
