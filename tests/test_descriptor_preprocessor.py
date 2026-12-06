@@ -110,6 +110,16 @@ def test_variance_threshold_drops_near_constant_columns():
     assert list(pre.kept_indices_) == [0]
 
 
+def test_variance_filter_drops_fractional_constants():
+    descriptors = np.column_stack([
+        [0.0, 1.0, 2.0, 3.0],
+        [0.1, 0.1, 0.1, np.nan],
+        [0.1, 0.1, 0.1, 0.1 + 1e-12],
+    ])
+    pre = DescriptorPreprocessor(max_nan_fraction=0.25).fit(descriptors)
+    assert list(pre.kept_indices_) == [0, 2]
+
+
 def test_get_feature_names_out(descriptor_matrix):
     pre = DescriptorPreprocessor().fit(descriptor_matrix)
     assert list(pre.get_feature_names_out()) == ["x0", "x1", "x3", "x5"]

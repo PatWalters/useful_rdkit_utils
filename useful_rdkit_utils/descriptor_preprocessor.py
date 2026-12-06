@@ -57,8 +57,9 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         descriptor values.
     max_nan_fraction : float, default=0.2
         Columns whose fraction of NaN values strictly exceeds this threshold
-        are dropped. Use 1.0 to keep every column regardless of NaN count,
-        and 0.0 to drop any column containing a single NaN.
+        are dropped. Use 1.0 to disable the NaN-fraction filter and 0.0 to
+        drop any column containing a NaN. All-NaN columns have no variance
+        and are dropped even when this filter is disabled.
     variance_threshold : float, default=0.0
         Columns with variance ``<= variance_threshold`` (computed ignoring
         NaNs) are dropped. The default removes truly constant descriptors;
@@ -160,12 +161,15 @@ class DescriptorPreprocessor(BaseEstimator, TransformerMixin):
         nan_fraction = np.isnan(X).mean(axis=0)
         nan_ok = nan_fraction <= self.max_nan_fraction
 
-        # 2. Variance filter (ignoring NaNs). Compute variance only on
-        #    columns that survived step 1, so we never hand `np.nanvar` an
-        #    all-NaN slice and avoid the "Degrees of freedom <= 0" warning.
+        # 2. Exclude exact constants before computing variance. Rounding the
+        #    mean can otherwise give identical finite values a positive variance.
         variances = np.full(self.n_features_in_, np.nan)
         if nan_ok.any():
-            variances[nan_ok] = np.nanvar(X[:, nan_ok], axis=0)
+            candidates = X[:, nan_ok]
+            low = np.nanmin(candidates, axis=0, initial=np.inf)
+            high = np.nanmax(candidates, axis=0, initial=-np.inf)
+            varying = low < high
+            variances[np.flatnonzero(nan_ok)[varying]] = np.nanvar(candidates[:, varying], axis=0)
         var_ok = variances > self.variance_threshold
 
         self.kept_columns_ = nan_ok & var_ok
