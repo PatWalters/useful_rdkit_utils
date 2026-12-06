@@ -3,6 +3,52 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-06
+### Changed
+- `DescriptorPreprocessor` validates input with scikit-learn's `validate_data`. When it is fit
+  on a DataFrame, `transform` now rejects a DataFrame whose column names or order differ, where
+  it previously scaled the values silently against the wrong columns. It sets
+  `feature_names_in_`, and `get_feature_names_out()` returns the training column names. The
+  error for a wrong number of columns now uses scikit-learn's wording ("... expecting 6
+  features"), so code that matched the old "Expected 6 features" message needs updating.
+- `GroupKFoldShuffle.split()`, and through it `cross_validate()`, raise `ValueError` for group
+  labels that are missing (NaN/NA), that do not match the number of samples, or that give more
+  than one label per sample. Missing labels previously left a row in training in every fold,
+  and a short label list silently dropped rows.
+- Excluded rdkit 2026.9.3 from the dependencies as well as 2026.9.2. It still raises
+  `RuntimeError: bad any cast` from `MurckoDecompose()` on macOS arm64 (rdkit/rdkit#9836).
+### Fixed
+- `DescriptorPreprocessor` drops columns whose values are all identical even when floating-point
+  rounding gives them a tiny positive variance, such as a column of 0.1s.
+- `RingSystemLookup(ignore_stereo=True)` no longer requests a data file that does not exist,
+  and it sums counts across stereoisomers instead of reporting 0 for ring systems with
+  stereocenters.
+- `get_scaffold()` canonicalizes acyclic molecules, so `"OCC"` and `"CCO"` share a scaffold
+  cluster.
+- `audit_split_leakage()`:
+  - Treats an empty SMILES as missing.
+  - Handles an empty test set without dividing by zero, and gives that empty result boolean
+    flag columns so filtering on them works.
+  - No longer reports `exact` or `same_connectivity` matches between molecules for which InChI
+    could not generate a key, such as fragments with dummy atoms.
+- `REOS.pandas_smiles()` and `pandas_mols()` handle unparseable input, and an invalid rule set
+  name now raises an error even when valid names are passed with it.
+- `enumerate_library_sample()` no longer overflows int64 and returns nothing for very large
+  combinatorial libraries.
+- `remove_dummy_atoms()` no longer fails to kekulize N-substituted pyrrole-like rings, which
+  also affected `align_mols_to_template()`.
+- `get_center()` works after conformer 0 has been removed.
+- `get_performance_stats()` scores each `(group, fold)` pair separately instead of pooling
+  folds with the same number from different grouping strategies.
+- `plot_sali_pairs()` accepts the output of `calculate_sali()` when custom SMILES and activity
+  column names are used.
+- `calculate_sali()` returns an empty DataFrame with the usual columns when only one molecule
+  parses.
+- `find_scaffolds()` returns empty tables with the usual columns for an empty input, instead
+  of raising.
+- `add_molecule_and_errors()` adds its columns to an empty DataFrame, instead of raising.
+- `pearson_confidence()` handles r = ±1 instead of raising in `math.atanh`.
+
 ## [2.0.2] - 2026-11-29
 ### Fixed
 - Excluded rdkit 2026.9.2 from the dependencies. Its macOS arm64 PyPI wheels raise
